@@ -1,0 +1,36 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Entornos virtuales
+.venv/
+venv/
+ENV/
+env/
+*.egg-info/
+.eggs/
+build/
+dist/
+*.spec
+
+# Ejecutables compilados
+*.exe
+
+# Claves API y archivos locales sensibles
+clave_api.txt
+clave_api.txt.local
+api_key.txt
+.env
+.env.*
+
+# Planillas reales, capturas e imágenes de prueba locales
+*.xlsx
+*.xls
+*.csv
+*.jpg
+*.jpeg
+*.png
+*.webp
+tests/datos_ejemplo/*
+!tests/datos_ejemplo/.gitkeep

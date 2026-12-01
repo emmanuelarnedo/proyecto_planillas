@@ -4,8 +4,6 @@ Aplicación de escritorio en Python con interfaz gráfica (`Tkinter`) diseñada 
 
 > **Nota de diseño:** El caso de uso base de este repositorio está configurado para **Certificados de Escrutinio Electoral de Tucumán** (categorías `CONCEJAL`, `INTENDENTE`, `LEGISLADOR`, `GOBERNADOR`), pero su arquitectura es **100 % adaptable a cualquier libro de Excel engorroso** (inventarios, remitos, control de asistencia, relevamientos, etc.) modificando únicamente el esquema de extracción y los identificadores de fila/columna en `src/cargador_actas.py`.
 
----
-
 ## Características principales
 
 * **Lectura inteligente con salida estructurada (JSON estricto):** Utiliza `Pydantic` junto con el SDK oficial `google-genai` para garantizar que la IA devuelva los datos tipados y validados sin texto libre ni errores de formato.
@@ -16,8 +14,6 @@ Aplicación de escritorio en Python con interfaz gráfica (`Tkinter`) diseñada 
 * **Confirmación previa del identificador de fila:** Permite confirmar o ingresar manualmente el número de mesa antes de procesar el lote para evitar errores ante caligrafía tachada o poco legible.
 * **Procesamiento en paralelo y tolerancia a fallos:** Analiza hasta 4 imágenes en simultáneo (`ThreadPoolExecutor`), incluye cronómetro en vivo, botón de detención segura con guardado parcial, botón dinámico **Reintentar** para fotos fallidas y aviso sonoro al finalizar.
 
----
-
 ## Arquitectura del repositorio
 
 ```text
@@ -27,62 +23,100 @@ proyecto_planillas/
 ├── tests/
 │   ├── generar_excel_prueba.py  # Script auxiliar para generar planillas de prueba
 │   └── datos_ejemplo/           # Carpeta local para pruebas (ignorada en Git)
+├── clave_api.txt                # Clave de API local del usuario (ignorado en Git)
 ├── clave_api.txt.example        # Plantilla de ejemplo para la API Key
 ├── requirements.txt             # Dependencias de Python
 ├── .gitignore                   # Exclusiones de seguridad (claves, .exe, planillas reales)
 └── README.md                    # Documentación del proyecto
 ```
 
----
+## Si no tenés Python instalado (y dependencias previas)
 
-## Requisitos previos e instalación
+Si todavía no tenés Python instalado en la computadora o querés asegurarte de tener todo lo necesario **antes** de ejecutar `pip install -r requirements.txt`, seguí estos pasos según tu sistema:
 
-### 1. Entorno base
-* **Sistema operativo:** Windows 10 / 11 (compatible también con Linux y macOS ejecutando desde Python).
-* **Python:** **Versión 3.10 o superior** (recomendado Python 3.11 o 3.12).
-  * *Importante en Windows:* Durante la instalación de Python, marcar la casilla **"Add Python to PATH"** y asegurarse de mantener activada la opción **"tcl/tk and IDLE"** (necesaria para `tkinter`).
-* **Clave de API de Google AI Studio:** Obtener una API Key desde [Google AI Studio](https://aistudio.google.com/).
+### 1. Instalar Python (versión 3.10 o superior, ideal 3.11 o 3.12)
+
+* **En Windows (10 / 11):**
+  1. Descargá el instalador oficial de Python desde [python.org/downloads](https://www.python.org/downloads/).
+  2. Ejecutá el instalador y, en la primera pantalla, **marcá obligatoriamente la casilla `"Add python.exe to PATH"`** antes de tocar *Install Now*.
+  3. Verificá que quede seleccionada la opción **`tcl/tk and IDLE`** (necesaria para que funcione la interfaz gráfica `tkinter`).
+  4. Abrí una nueva ventana de `cmd` o PowerShell y comprobá la instalación con:
+     ```cmd
+     python --version
+     pip --version
+     ```
+* **En Linux (Debian / Ubuntu):**
+  Instalá Python 3, `pip` y el paquete de soporte gráfico `tkinter` desde el sistema antes de usar `pip`:
+  ```bash
+  sudo apt update
+  sudo apt install -y python3 python3-pip python3-venv python3-tk
+  ```
+* **En macOS:**
+  Instalá Python desde [python.org](https://www.python.org/downloads/) o mediante Homebrew (`brew install python-tk`).
+
+### 2. Dependencias previas recomendadas antes de `pip install -r requirements.txt`
+
+* **`pip` y herramientas base actualizadas:** antes de instalar los paquetes del proyecto, conviene actualizar `pip`, `setuptools` y `wheel` para evitar fallos al compilar o descargar ruedas:
+  ```cmd
+  python -m pip install --upgrade pip setuptools wheel
+  ```
+* **Entorno virtual (opcional pero recomendado):** para mantener aisladas las librerías del proyecto en tu equipo:
+  ```cmd
+  python -m venv .venv
+  .venv\Scripts\activate
+  ```
+  *(En Linux/macOS se activa con `source .venv/bin/activate`).*
+* **Clave de API de Google AI Studio:** necesitás una API Key válida generada en [Google AI Studio](https://aistudio.google.com/).
+
+## Configuración y dependencias del proyecto
+
+### 1. Clave de API en `clave_api.txt`
+
+1. Creá o editá el archivo **`clave_api.txt`** en la raíz de `proyecto_planillas` (o en la misma carpeta donde pongas el `.exe`).
+2. Pegá adentro **únicamente tu clave de API de Google AI Studio** (en una sola línea, sin espacios ni comillas).
+3. El archivo `clave_api.txt` está incluido en `.gitignore`, por lo que **no se subirá al repositorio de GitHub** y cada usuario debe poner su propia clave ahí.
+
+*(Alternativa: también podés definir la variable de entorno `GEMINI_API_KEY` o escribir/pegar la clave directamente en el **Paso 1** de la ventana).*
 
 ### 2. Modelos de Google AI Studio utilizados
-El sistema implementa una cadena de respaldo automático (`fallback`) en `analizar_imagen_acta()` para garantizar disponibilidad y velocidad ante límites de cuota (`429`) o saturación (`503`):
+
+El sistema implementa una cadena de respaldo automático (`fallback`) en `analizar_imagen_acta()` para adaptarse a disponibilidad, latencia y límites de cuota:
+
 1. `gemini-3.5-flash-lite` *(prioritario por velocidad y bajo costo)*
 2. `gemini-3.8-flash`
 3. `gemini-3.1-flash-lite`
 4. `gemini-3.5-flash`
 5. `gemini-4-hydrogen`
 
-### 3. Configuración de la clave de API (`clave_api.txt`)
-1. Copiá o renombrá el archivo `clave_api.txt.example` a **`clave_api.txt`** en la raíz del proyecto (o en la misma carpeta donde ubiques el ejecutable `.exe`).
-2. Abrí `clave_api.txt` y pegá únicamente tu clave de Google AI Studio (sin espacios ni comillas).
-3. *(Alternativa)* También podés definir la variable de entorno `GEMINI_API_KEY` o pegarla directamente en el **Paso 1** de la interfaz gráfica al abrir el programa.
+### 3. Instalar dependencias desde `requirements.txt`
 
-### 4. Instalación de dependencias
-Abrí una terminal (`cmd` o PowerShell) dentro de la carpeta `proyecto_planillas` y ejecutá:
+Desde la carpeta raíz `proyecto_planillas`, ejecutá:
 
-```bash
+```cmd
 pip install -r requirements.txt
 ```
 
-Las dependencias incluidas en `requirements.txt` son:
-* `google-genai` — Comunicación con los modelos multimodales de Google AI Studio.
-* `openpyxl` — Manipulación de libros `.xlsx`, estilos, clonación de pestañas e inserción de columnas.
-* `pillow` — Optimización y redimensionamiento JPEG de imágenes antes del envío a la API.
-* `pydantic` — Validación del esquema de datos estructurado.
-* `pyinstaller` — Empaquetado opcional en un ejecutable único (`.exe`).
+Paquetes incluidos en `requirements.txt`:
 
----
+* `google-genai` — Cliente oficial para invocar los modelos multimodales de Google AI Studio con salida estructurada.
+* `openpyxl` — Lectura, clonación de pestañas, inserción de columnas y escritura de archivos `.xlsx`.
+* `pillow` — Redimensionamiento y compresión JPEG de las fotos antes de enviarlas.
+* `pydantic` — Validación del esquema JSON devuelto por el modelo.
+* `pyinstaller` — Empaquetado opcional del script en un ejecutable único `.exe`.
 
-## Ejecución y compilación
+## Comandos de ejecución y compilación
 
 ### Opción A: Ejecutar directamente con Python
+
 Desde la raíz de `proyecto_planillas`:
 
-```bash
+```cmd
 python src/cargador_actas.py
 ```
 
 ### Opción B: Compilar a ejecutable único (`.exe`) para Windows
-Para distribuir el programa en una PC sin necesidad de abrir la consola cada vez:
+
+Para generar un `.exe` independiente y dejarlo a mano en la carpeta del proyecto:
 
 ```cmd
 cd proyecto_planillas
@@ -90,32 +124,25 @@ python -m PyInstaller -y -F -w --collect-all google.genai --collect-all pydantic
 copy dist\cargador_actas.exe .
 ```
 
-> **Nota:** Si movés `cargador_actas.exe` al Escritorio o a otra carpeta, recordá llevar también el archivo `clave_api.txt` a esa misma ubicación (o ingresar la clave manualmente en la ventana).
-
----
+> **Nota:** Si copiás `cargador_actas.exe` a otra carpeta o PC, recordá llevar también `clave_api.txt` a esa misma carpeta (o cargar la clave en el **Paso 1** de la app).
 
 ## Guía rápida de uso
 
-1. **Verificá la Clave de API (Paso 1):** Confirmá que se haya cargado automáticamente desde `clave_api.txt` o pegala en el campo correspondiente.
-2. **Seleccioná el Libro Excel (Paso 2):** Elegí el archivo `.xlsx` destino. **Asegurate de tener el archivo cerrado en Excel** antes de procesar fotos para evitar errores de permisos al guardar.
+1. **Verificá la Clave de API (Paso 1):** Confirmá que se haya leído desde `clave_api.txt` o pegala en el campo de texto.
+2. **Seleccioná el Libro Excel (Paso 2):** Elegí el archivo `.xlsx` destino. **Cerrá el archivo en Excel** antes de procesar fotos para que pueda guardarse sin bloqueos.
 3. **Confirmá el N° de Mesa y adjuntá las fotos (Paso 3):**
    * Presioná **"Adjuntar Foto(s) de Mesa y Autocompletar"**.
-   * Confirmá o escribí el número de mesa en el cuadro previo (o dejalo vacío para detección automática por imagen).
+   * Confirmá o escribí el número de mesa en el cuadro previo (o dejalo vacío para lectura automática desde cada foto).
    * Seleccioná las imágenes (se recomienda procesar en tandas de **3 a 4 fotos**).
-4. **Revisá el registro:** Al escuchar la alerta sonora de finalización, verificá en el panel inferior las filas modificadas (`[FILAS MODIFICADAS PARA CHEQUEAR]`) antes de abrir el Excel.
-
----
+4. **Revisá el registro:** Al terminar y sonar el aviso, revisá en el registro inferior las filas modificadas (`[FILAS MODIFICADAS PARA CHEQUEAR]`) antes de abrir el Excel.
 
 ## Cómo adaptar este proyecto a otro libro de Excel
 
-Si querés reutilizar esta base para automatizar otro tipo de planilla masiva (por ejemplo: carga de remitos por código de producto, planillas de stock, relevamientos técnicos o actas administrativas), solo necesitás ajustar tres secciones dentro de `src/cargador_actas.py`:
+Para reutilizar esta base en otro tipo de planilla compleja (por ejemplo: carga por legajo, código de producto, remitos, stock o asistencia), solo necesitás ajustar tres puntos dentro de `src/cargador_actas.py`:
 
-1. **Definir los campos a extraer (`BaseModel` de Pydantic):**
-   Modificá las clases `VotoPartido` y `CertificadoEscrutinio` para describir los campos de tu documento (por ejemplo: `codigo_articulo`, `cantidad`, `numero_remito`, `deposito`) y actualizá el `prompt` dentro de `analizar_imagen_acta()`.
-2. **Cambiar el identificador de búsqueda de fila:**
-   En `_buscar_encabezado_mesa()` y `aplicar_en_workbook()`, reemplazá la búsqueda de `"MESA"` / `numero_mesa` por la columna clave de tu planilla (por ejemplo: `"LEGAJO"`, `"ID"`, `"CÓDIGO"`, `"DNI"`).
-3. **Ajustar el mapeo de columnas destino:**
-   En `extraer_codigo_columna()` y `mapear_columnas_partidos()`, adaptá la expresión regular `r"^\s*(\d+)\s*-"` al formato de los encabezados de tus columnas (por código numérico, texto exacto o prefijo).
-```
-
-*(Recordá también actualizar la línea `archivo_clave = base_dir / "api_key.txt"` en `src/cargador_actas.py` para que busque `clave_api.txt` como prioridad).* ¿Querés que te pase ahora los scripts sugeridos para la carpeta `tests/` (`generar_excel_prueba.py` y los tests unitarios)?
+1. **Esquema de extracción (`BaseModel` de Pydantic):**
+   Adaptá las clases `VotoPartido` y `CertificadoEscrutinio` (y el `prompt` en `analizar_imagen_acta()`) a los campos que quieras leer de cada imagen.
+2. **Identificador de fila:**
+   En `_buscar_encabezado_mesa()` y `aplicar_en_workbook()`, cambiá la búsqueda de `"MESA"` / `numero_mesa` por la columna clave que identifique cada fila en tu planilla (por ejemplo: `"ID"`, `"LEGAJO"`, `"CÓDIGO"`, `"DNI"`).
+3. **Mapeo de columnas destino:**
+   En `extraer_codigo_columna()` y `mapear_columnas_partidos()`, ajustá el patrón `r"^\s*(\d+)\s*-"` al formato de encabezados de tu libro.
