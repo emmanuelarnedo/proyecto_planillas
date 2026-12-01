@@ -10,11 +10,11 @@ ENV/
 env/
 *.egg-info/
 .eggs/
+
+# Archivos y carpetas generados por PyInstaller al compilar el ejecutable
 build/
 dist/
 *.spec
-
-# Ejecutables compilados
 *.exe
 
 # Claves API y archivos locales sensibles

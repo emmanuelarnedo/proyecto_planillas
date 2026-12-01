@@ -21,12 +21,10 @@ proyecto_planillas/
 ├── src/
 │   └── cargador_actas.py        # Código fuente principal (Interfaz Tkinter + IA + OpenPyXL)
 ├── tests/
-│   ├── generar_excel_prueba.py  # Script auxiliar para generar planillas de prueba
-│   └── datos_ejemplo/           # Carpeta local para pruebas (ignorada en Git)
+│   └── test_logica_excel.py     # Pruebas unitarias de lógica Excel (sin consumo de API)
 ├── clave_api.txt                # Clave de API local del usuario (ignorado en Git)
-├── clave_api.txt.example        # Plantilla de ejemplo para la API Key
 ├── requirements.txt             # Dependencias de Python
-├── .gitignore                   # Exclusiones de seguridad (claves, .exe, planillas reales)
+├── .gitignore                   # Exclusiones (claves, build/, dist/, *.spec, *.exe, planillas reales)
 └── README.md                    # Documentación del proyecto
 ```
 
@@ -41,31 +39,40 @@ Si todavía no tenés Python instalado en la computadora o querés asegurarte de
   2. Ejecutá el instalador y, en la primera pantalla, **marcá obligatoriamente la casilla `"Add python.exe to PATH"`** antes de tocar *Install Now*.
   3. Verificá que quede seleccionada la opción **`tcl/tk and IDLE`** (necesaria para que funcione la interfaz gráfica `tkinter`).
   4. Abrí una nueva ventana de `cmd` o PowerShell y comprobá la instalación con:
+
      ```cmd
      python --version
      pip --version
      ```
+
 * **En Linux (Debian / Ubuntu):**
   Instalá Python 3, `pip` y el paquete de soporte gráfico `tkinter` desde el sistema antes de usar `pip`:
+
   ```bash
   sudo apt update
   sudo apt install -y python3 python3-pip python3-venv python3-tk
   ```
+
 * **En macOS:**
   Instalá Python desde [python.org](https://www.python.org/downloads/) o mediante Homebrew (`brew install python-tk`).
 
 ### 2. Dependencias previas recomendadas antes de `pip install -r requirements.txt`
 
 * **`pip` y herramientas base actualizadas:** antes de instalar los paquetes del proyecto, conviene actualizar `pip`, `setuptools` y `wheel` para evitar fallos al compilar o descargar ruedas:
+
   ```cmd
   python -m pip install --upgrade pip setuptools wheel
   ```
+
 * **Entorno virtual (opcional pero recomendado):** para mantener aisladas las librerías del proyecto en tu equipo:
+
   ```cmd
   python -m venv .venv
   .venv\Scripts\activate
   ```
+
   *(En Linux/macOS se activa con `source .venv/bin/activate`).*
+
 * **Clave de API de Google AI Studio:** necesitás una API Key válida generada en [Google AI Studio](https://aistudio.google.com/).
 
 ## Configuración y dependencias del proyecto
@@ -104,22 +111,29 @@ Paquetes incluidos en `requirements.txt`:
 * `pydantic` — Validación del esquema JSON devuelto por el modelo.
 * `pyinstaller` — Empaquetado opcional del script en un ejecutable único `.exe`.
 
-## Comandos de ejecución y compilación
+## Comandos ordenados de pruebas, ejecución y compilación
 
-### Opción A: Ejecutar directamente con Python
+Ejecutá todos los comandos desde la raíz `proyecto_planillas` (con `.venv` activado si creaste un entorno virtual):
 
-Desde la raíz de `proyecto_planillas`:
+### Opción A: Ejecutar pruebas unitarias (sin consumir cuota de API)
+
+Valida en archivos temporales la escritura por identificador de fila sin reordenar filas, la clonación de hojas nuevas y la inserción de columnas faltantes en orden numérico:
+
+```cmd
+python -m unittest discover -s tests -v
+```
+
+### Opción B: Ejecutar directamente con Python
 
 ```cmd
 python src/cargador_actas.py
 ```
 
-### Opción B: Compilar a ejecutable único (`.exe`) para Windows
+### Opción C: Generar el ejecutable único (`.exe`) para Windows
 
-Para generar un `.exe` independiente y dejarlo a mano en la carpeta del proyecto:
+Las carpetas `build/` y `dist/`, el archivo `.spec` y los binarios `.exe` están excluidos en `.gitignore` para no subir artefactos compilados al repositorio. Cada usuario puede generar su propio ejecutable corriendo:
 
 ```cmd
-cd proyecto_planillas
 python -m PyInstaller -y -F -w --collect-all google.genai --collect-all pydantic src/cargador_actas.py
 copy dist\cargador_actas.exe .
 ```
@@ -138,11 +152,11 @@ copy dist\cargador_actas.exe .
 
 ## Cómo adaptar este proyecto a otro libro de Excel
 
-Para reutilizar esta base en otro tipo de planilla compleja (por ejemplo: carga por legajo, código de producto, remitos, stock o asistencia), solo necesitás ajustar tres puntos dentro de `src/cargador_actas.py`:
+El archivo `src/cargador_actas.py` contiene comentarios explícitos con las etiquetas `[ADAPTAR AQUÍ]`, `[ID DE FILA A LLENAR]`, `[ID DE FILA EN EXCEL]` y `[BÚSQUEDA DE FILA A LLENAR]` para guiar la adaptación a cualquier planilla:
 
 1. **Esquema de extracción (`BaseModel` de Pydantic):**
    Adaptá las clases `VotoPartido` y `CertificadoEscrutinio` (y el `prompt` en `analizar_imagen_acta()`) a los campos que quieras leer de cada imagen.
 2. **Identificador de fila:**
-   En `_buscar_encabezado_mesa()` y `aplicar_en_workbook()`, cambiá la búsqueda de `"MESA"` / `numero_mesa` por la columna clave que identifique cada fila en tu planilla (por ejemplo: `"ID"`, `"LEGAJO"`, `"CÓDIGO"`, `"DNI"`).
-3. **Mapeo de columnas destino:**
-   En `extraer_codigo_columna()` y `mapear_columnas_partidos()`, ajustá el patrón `r"^\s*(\d+)\s*-"` al formato de encabezados de tu libro.
+   En `_buscar_encabezado_mesa()`, `_parsear_mesa()` y `_buscar_fila_mesa()`, cambiá la búsqueda de `"MESA"` / `numero_mesa` por la columna clave que identifique cada fila en tu planilla (por ejemplo: `"ID"`, `"LEGAJO"`, `"CÓDIGO"`, `"DNI"`).
+3. **Pestañas y columnas destino:**
+   En `CategoriaElectoral`, `HOJAS_ESPERADAS`, `_resolver_hoja_destino()` y `extraer_codigo_columna()`, ajustá los nombres de pestañas, la pestaña base de clonación y el patrón `r"^\s*(\d+)\s*-"` al formato de encabezados de tu libro.
