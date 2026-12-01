@@ -31,7 +31,7 @@ if os.name == "nt":
 # - Cambiá CategoriaElectoral y HOJAS_ESPERADAS si tu Excel usa otras
 #   pestañas (por ejemplo: ("ENERO", "FEBRERO") o ("SUCURSAL_NORTE", ...)).
 # ==============================================================================
-MENSAJE_BIENVENIDA = "Te amo muchisimo, espero que te sirva este mini programita <3"
+MENSAJE_BIENVENIDA = "Listo para cargar planillas. Seleccioná clave, Excel y fotos."
 CategoriaElectoral = Literal["GOBERNADOR", "LEGISLADOR", "INTENDENTE", "CONCEJAL"]
 HOJAS_ESPERADAS = ("CONCEJAL", "INTENDENTE", "LEGISLADOR", "GOBERNADOR")
 
@@ -264,10 +264,10 @@ def _buscar_encabezado_mesa(ws) -> tuple[int | None, int | None]:
 
 
 def _parsear_mesa(val_mesa) -> int | None:
-    """Convierte el identificador de fila de la celda a entero para comparar."""
-    # [ID DE FILA EN EXCEL]: si tu identificador de fila es alfanumérico
-    # (ej. 'REM-001' o un DNI con puntos), adaptá esta función para devolver
-    # el valor normalizado correspondiente.
+    """Convierte el identificador de fila de la celda a entero para comparar y ordenar."""
+    # [ID DE FILA EN EXCEL]: si tu identificador de fila es alfanumérico o tiene
+    # otro formato (ID, DNI, legajo), adaptá esta función para devolver la clave
+    # de ordenamiento/comparación correspondiente.
     if val_mesa is None:
         return None
     try:
@@ -285,11 +285,52 @@ def _copiar_estilo_celda(origen, destino):
         destino.number_format = origen.number_format
 
 
+def _ordenar_filas_por_id(ws, fila_encabezados: int, col_id: int) -> None:
+    """Ordena las filas de datos de forma ascendente según el identificador de fila (numero_mesa / ID)."""
+    # [ORDENAMIENTO DE FILAS POR ID]: ordena el bloque de filas de datos por el
+    # identificador numérico de fila (ej. número de mesa o ID) sin alterar el
+    # encabezado ni tocar celdas combinadas (MergedCell).
+    inicio_fila = fila_encabezados + 1
+    fin_fila = ws.max_row
+    if fin_fila <= inicio_fila:
+        return
+
+    filas_con_id: list[tuple[int, int, list[tuple[object, object]]]] = []
+    filas_sin_id: list[tuple[int, list[tuple[object, object]]]] = []
+
+    for r in range(inicio_fila, fin_fila + 1):
+        snapshot = [
+            (ws.cell(r, c).value, ws.cell(r, c))
+            for c in range(1, ws.max_column + 1)
+        ]
+        id_val = _parsear_mesa(ws.cell(r, col_id).value)
+        if id_val is not None:
+            filas_con_id.append((id_val, r, snapshot))
+        else:
+            filas_sin_id.append((r, snapshot))
+
+    if not filas_con_id:
+        return
+
+    filas_con_id.sort(key=lambda item: (item[0], item[1]))
+    filas_ordenadas = [snap for _, _, snap in filas_con_id] + [
+        snap for _, snap in filas_sin_id
+    ]
+
+    for offset, snapshot in enumerate(filas_ordenadas):
+        fila_actual = inicio_fila + offset
+        for c, (valor, celda_orig) in enumerate(snapshot, start=1):
+            celda_dest = ws.cell(fila_actual, c)
+            if not isinstance(celda_dest, MergedCell):
+                celda_dest.value = valor
+                if not isinstance(celda_orig, MergedCell):
+                    _copiar_estilo_celda(celda_orig, celda_dest)
+
+
 def clonar_hoja_desde_base(
     wb: openpyxl.Workbook, ws_base, nombre_nueva_hoja: str
 ):
-    """Copia estructura, escuelas, mesas y encabezados de ws_base limpiando votos previos."""
-    # Se clona sin reordenar filas para conservar el orden original de la hoja base.
+    """Copia estructura, encabezados e identificadores de ws_base limpiando votos previos."""
     ws_nueva = wb.copy_worksheet(ws_base)
     ws_nueva.title = nombre_nueva_hoja
 
@@ -300,6 +341,7 @@ def clonar_hoja_desde_base(
                 celda_voto = ws_nueva.cell(r, c)
                 if not isinstance(celda_voto, MergedCell):
                     celda_voto.value = None
+        _ordenar_filas_por_id(ws_nueva, fila_enc, col_mesa)
 
     return ws_nueva
 
@@ -447,14 +489,15 @@ def _resolver_hoja_destino(
     ws_creada = clonar_hoja_desde_base(wb, ws_base, categoria_limpia)
     if emit_log:
         emit_log(
-            f"   [HOJA CREADA] No existía '{categoria_limpia}'; se creó copiando '{ws_base.title}'."
+            f"   [HOJA CREADA] El libro no tenía una hoja con el nombre '{categoria_limpia}'; "
+            f"se creó una hoja correspondiente a '{categoria_limpia}' a partir de '{ws_base.title}'."
         )
     return ws_creada, True, None
 
 
 def _buscar_fila_mesa(ws, fila_encabezados: int, col_mesa: int, numero_mesa: int) -> int | None:
-    # [BÚSQUEDA DE FILA A LLENAR]: recorre las filas de datos sin alterar su orden
-    # original hasta encontrar la fila cuyo identificador coincide con el extraído/confirmado.
+    # [BÚSQUEDA DE FILA A LLENAR]: recorre las filas de datos hasta encontrar la
+    # fila cuyo identificador (número de mesa / ID) coincide con el extraído/confirmado.
     for r in range(fila_encabezados + 1, ws.max_row + 1):
         num_mesa_fila = _parsear_mesa(ws.cell(r, col_mesa).value)
         if num_mesa_fila is not None and num_mesa_fila == numero_mesa:
@@ -486,7 +529,7 @@ def aplicar_en_workbook(
     datos: CertificadoEscrutinio,
     emit_log: Callable[[str], None] | None = None,
 ) -> tuple[bool, str, dict | None]:
-    """Aplica los datos sobre un Workbook abierto respetando el orden de filas existente."""
+    """Aplica los datos sobre un Workbook abierto ordenando filas por identificador."""
     categoria_limpia = datos.categoria.strip().upper()
     ws, hoja_creada, error_hoja = _resolver_hoja_destino(wb, categoria_limpia, emit_log)
     if ws is None:
@@ -499,6 +542,8 @@ def aplicar_en_workbook(
             f"Hoja {ws.title}: No se encontró la columna 'N° DE MESA'.",
             None,
         )
+
+    _ordenar_filas_por_id(ws, fila_encabezados, col_mesa)
 
     mapa_columnas, cols_insertadas = asegurar_columnas_partidos_en_hoja(
         ws, fila_encabezados, col_mesa, datos.resultados, emit_log=emit_log
@@ -631,7 +676,7 @@ class AppEscrutinio:
 
         tk.Label(
             title_box,
-            text="Completa por número de mesa respetando el orden original del libro",
+            text="Completa por número de mesa y ordena filas por identificador",
             bg="#1e293b",
             fg="#cbd5e1",
             font=(FUENTE_UI, 9),
