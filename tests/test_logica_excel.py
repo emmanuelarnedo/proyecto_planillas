@@ -16,6 +16,7 @@ class TestLogicaCargadorExcel(unittest.TestCase):
     def _crear_libro_base(self, ruta_xlsx: Path) -> None:
         wb = openpyxl.Workbook()
         ws = wb.active
+        assert ws is not None
         ws.title = "CONCEJAL"
 
         ws["A1"] = "PLANILLA DE PRUEBA"
@@ -77,7 +78,11 @@ class TestLogicaCargadorExcel(unittest.TestCase):
             self.assertEqual(mesas_en_orden, [1850, 1842, 1901, 1899])
 
             # Verifica que la columna 150 se haya insertado entre 100 (col C) y 200 (antigua col D)
-            encabezados = [ws.cell(5, c).value for c in range(3, ws.max_column + 1)]
+            encabezados = [
+                ws.cell(5, c).value
+                for c in range(3, ws.max_column + 1)
+                if ws.cell(5, c).value is not None
+            ]
             self.assertEqual(
                 encabezados,
                 [
@@ -118,11 +123,19 @@ class TestLogicaCargadorExcel(unittest.TestCase):
             ws_int = wb["INTENDENTE"]
 
             # CONCEJAL no debe tener la columna 250 insertada en INTENDENTE
-            enc_conc = [ws_conc.cell(5, c).value for c in range(3, ws_conc.max_column + 1)]
+            enc_conc = [
+                ws_conc.cell(5, c).value
+                for c in range(3, ws_conc.max_column + 1)
+                if ws_conc.cell(5, c).value is not None
+            ]
             self.assertNotIn("250 - Lista Nueva Int", enc_conc)
 
             # INTENDENTE sí debe tenerla en orden numérico y el valor cargado en mesa 1842 (fila 7)
-            enc_int = [ws_int.cell(5, c).value for c in range(3, ws_int.max_column + 1)]
+            enc_int = [
+                ws_int.cell(5, c).value
+                for c in range(3, ws_int.max_column + 1)
+                if ws_int.cell(5, c).value is not None
+            ]
             self.assertIn("250 - Lista Nueva Int", enc_int)
             col_250 = enc_int.index("250 - Lista Nueva Int") + 3
             self.assertEqual(ws_int.cell(7, col_250).value, 18)
